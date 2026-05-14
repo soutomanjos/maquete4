@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Maquete 3D - ETE, Esgoto e Elétrica</title>
+    <style>
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #2c3e50; 
+            font-family: sans-serif;
+            touch-action: none;
+        }
+        #ui-container {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .painel {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 25px;
+            border-radius: 8px;
+            display: inline-block;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            border-left: 5px solid #00ccff;
+            max-width: 85%;
+        }
+        h1 { margin: 0 0 5px 0; font-size: 1.2rem; color: #222; }
+        p { margin: 0; font-size: 0.85rem; color: #444; font-weight: bold; }
+        
+        #btn-foco {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            background: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            pointer-events: auto;
+            color: black;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1rem; }
+            p { font-size: 0.7rem; }
+            #btn-foco { bottom: 15px; right: 15px; font-size: 0.8rem; padding: 10px 15px; }
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body id="main-body">
+
+    <div id="ui-container">
+        <div class="painel">
+            <h1>Projeto Urbano Sustentável com Tratamento de Esgoto</h1>
+            <p>Esgoto (Laranja) • Água (Azul) • Energia (Amarelo) • Esgoto Tratado (Verde)</p>
+        </div>
+    </div>
+
+    <button id="btn-foco">🗖</button>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Lógica de Tela Cheia Real (Fullscreen API)
+        const btnFoco = document.getElementById('btn-foco');
+        
+        btnFoco.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    alert(`Erro ao tentar ativar tela cheia: ${err.message}`);
+                });
+                btnFoco.innerText = "🗗";
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    btnFoco.innerText = "🗖";
+                }
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) {
+                btnFoco.innerText = "🗖";
+            }
+        });
+
+        // 1. Configuração Básica da Cena
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x2c3e50); 
+        scene.fog = new THREE.FogExp2(0x2c3e50, 0.004);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1500);
+        camera.position.set(130, 90, 180); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(window.devicePixelRatio); 
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 1.2; 
+
+        // 2. Iluminação
+        const luzAmbiente = new THREE.AmbientLight(0xffffff, 0.5); 
+        scene.add(luzAmbiente);
+
+        const luzSol = new THREE.DirectionalLight(0xffddaa, 1.0); 
+        luzSol.position.set(60, 100, 40);
+        luzSol.castShadow = true;
+        luzSol.shadow.mapSize.width = 2048;
+        luzSol.shadow.mapSize.height = 2048;
+        luzSol.shadow.camera.left = -120;
+        luzSol.shadow.camera.right = 120;
+        luzSol.shadow.camera.top = 150;
+        luzSol.shadow.camera.bottom = -150;
+        scene.add(luzSol);
+
+        // 3. Materiais
+        const matTerra = new THREE.MeshLambertMaterial({ color: 0x5C4033, transparent: true, opacity: 0.15, depthWrite: false });
+        const matGrama = new THREE.MeshLambertMaterial({ color: 0x3d8c40, transparent: true, opacity: 0.90, depthWrite: false });
+        const matConcretoTransp = new THREE.MeshLambertMaterial({ color: 0x999999, transparent: true, opacity: 0.35, depthWrite: false });
+        const matAsfalto = new THREE.MeshLambertMaterial({ color: 0x222222, transparent: true, opacity: 0.25, depthWrite: false });
+        const matCalcada = new THREE.MeshLambertMaterial({ color: 0x888888, transparent: true, opacity: 0.3, depthWrite: false });
+        const matFaixa = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
+
+        const matConcretoSolido = new THREE.MeshLambertMaterial({ color: 0xaaaaaa });
+        const matPredioSolido = new THREE.MeshLambertMaterial({ color: 0x6b7b8c }); 
+        const matAgua = new THREE.MeshPhongMaterial({ color: 0x1f7a43, transparent: true, opacity: 0.85, shininess: 100 });
+        const matRio = new THREE.MeshPhongMaterial({ color: 0x0077be, transparent: true, opacity: 0.8, shininess: 100 });
+        const matCanoExterno = new THREE.MeshLambertMaterial({ color: 0x666666 });
+        const matCanoEsgoto = new THREE.MeshPhongMaterial({ color: 0xff6600, shininess: 80 }); 
+        const matCanoTratado = new THREE.MeshPhongMaterial({ color: 0x00ccff, shininess: 80 }); 
+        const matCanoReusoVerde = new THREE.MeshPhongMaterial({ color: 0x228b22, shininess: 80 }); 
+        const matFioEletrico = new THREE.MeshPhongMaterial({ color: 0xffd700, emissive: 0x443300, shininess: 100 });
+        
+        const matDetalheMarrom = new THREE.MeshLambertMaterial({ color: 0x4d2a15 });
+        const matChamine = new THREE.MeshLambertMaterial({ color: 0x333333 });
+
+        // Textura Procedural para a Grade dos Painéis Solares
+        const canvasSolar = document.createElement('canvas');
+        canvasSolar.width = 128;
+        canvasSolar.height = 128;
+        const ctxS = canvasSolar.getContext('2d');
+        ctxS.fillStyle = '#0a1931';
+        ctxS.fillRect(0, 0, 128, 128);
+        ctxS.strokeStyle = '#334466';
+        ctxS.lineWidth = 1;
+        for(let i = 0; i <= 128; i += 16) {
+            ctxS.moveTo(i, 0); ctxS.lineTo(i, 128);
+            ctxS.moveTo(0, i); ctxS.lineTo(128, i);
+        }
+        ctxS.stroke();
+        ctxS.strokeStyle = '#cccccc';
+        ctxS.lineWidth = 4;
+        ctxS.strokeRect(0, 0, 128, 128);
+        
+        const texSolar = new THREE.CanvasTexture(canvasSolar);
+        const matPainelSolarGradeado = new THREE.MeshPhongMaterial({ 
+            map: texSolar, 
+            shininess: 90,
+            specular: 0x112244 
+        });
+
+        // 4. Terreno Expandido (150x225)
+        const nivelEletrico = -2.5; 
+        const nivelSub = -5.5;      
+        const nivelAguaLimpa = -8.0;
+        const nivelReusoFundo = -11.0; 
+
+        const terra = new THREE.Mesh(new THREE.BoxGeometry(150, 12, 225), matTerra);
+        terra.position.y = -6; 
+        scene.add(terra);
+
+        const grama = new THREE.Mesh(new THREE.BoxGeometry(150, 0.2, 225), matGrama);
+        grama.position.y = 0;
+        scene.add(grama);
+
+        // Base da ETE expandida
+        const baseEte = new THREE.Mesh(new THREE.BoxGeometry(56, 0.5, 54), matConcretoTransp);
+        baseEte.position.y = 0.35;
+        scene.add(baseEte);
+
+        // 5. Malha Viária
+        function criarRua(x, z, largura, comprimento, horizontal = true) {
+            const grupoRua = new THREE.Group();
+            const asfalto = new THREE.Mesh(new THREE.BoxGeometry(largura, 0.1, comprimento), matAsfalto);
+            asfalto.position.y = 0.15;
+            grupoRua.add(asfalto);
+
+            const espessuraCalcada = 3;
+            const geoCalcada = new THREE.BoxGeometry(
+                horizontal ? largura + espessuraCalcada*2 : espessuraCalcada, 
+                0.2, 
+                horizontal ? espessuraCalcada : comprimento + espessuraCalcada*2
+            );
+            
+            const calcada1 = new THREE.Mesh(geoCalcada, matCalcada);
+            const calcada2 = new THREE.Mesh(geoCalcada, matCalcada);
+            calcada1.position.y = 0.2; calcada2.position.y = 0.2;
+
+            if (horizontal) {
+                calcada1.position.z = comprimento/2 + espessuraCalcada/2;
+                calcada2.position.z = -comprimento/2 - espessuraCalcada/2;
+            } else {
+                calcada1.position.x = largura/2 + espessuraCalcada/2;
+                calcada2.position.x = -largura/2 - espessuraCalcada/2;
+            }
+            
+            grupoRua.add(calcada1);
+            grupoRua.add(calcada2);
+
+            const qtdFaixas = horizontal ? largura / 4 : comprimento / 4;
+            for(let i = 0; i < qtdFaixas; i++) {
+                const faixa = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? 2 : 0.2, 0.11, horizontal ? 0.2 : 2), matFaixa);
+                faixa.position.y = 0.16;
+                if (horizontal) faixa.position.x = -largura/2 + 2 + (i * 4);
+                else faixa.position.z = -comprimento/2 + 2 + (i * 4);
+                grupoRua.add(faixa);
+            }
+
+            grupoRua.position.set(x, 0, z);
+            scene.add(grupoRua);
+        }
+
+        const posRua = 36;
+        const largRua = 8;
+        criarRua(-5, posRua, 140, largRua, true); 
+        criarRua(-5, -posRua, 140, largRua, true); 
+        criarRua(posRua, 0, largRua, 225, false); 
+        criarRua(-posRua, 0, largRua, 225, false); 
+
+        const cantos = [[posRua, posRua], [-posRua, posRua], [posRua, -posRua], [-posRua, -posRua]];
+        cantos.forEach(pos => {
+            const asfaltoCanto = new THREE.Mesh(new THREE.BoxGeometry(largRua, 0.1, largRua), matAsfalto);
+            asfaltoCanto.position.set(pos[0], 0.15, pos[1]);
+            scene.add(asfaltoCanto);
+            const bueiro = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.1, 16), new THREE.MeshLambertMaterial({ color: 0x111111 }));
+            bueiro.position.set(pos[0] + 2, 0.2, pos[1] + 2);
+            scene.add(bueiro);
+            const canoVerticalEsgoto = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, Math.abs(nivelSub) + 0.2, 16), matCanoEsgoto);
+            canoVerticalEsgoto.position.set(pos[0] + 2, nivelSub / 2, pos[1] + 2);
+            scene.add(canoVerticalEsgoto);
+            criarCano(pos[0] + 2, pos[1] + 2, pos[0], pos[1] + 2, nivelSub, matCanoEsgoto, 0.4);
+        });
+
+        // 6. Estruturas da ETE 
+        function criarTanque(x, z, tipo, dimensao, altura) {
+            const grupo = new THREE.Group();
+            let parede, agua;
+            if (tipo === 'cilindro') {
+                parede = new THREE.Mesh(new THREE.CylinderGeometry(dimensao, dimensao, altura, 32), matConcretoTransp);
+                agua = new THREE.Mesh(new THREE.CylinderGeometry(dimensao - 0.5, dimensao - 0.5, altura, 32), matAgua);
+            } else {
+                parede = new THREE.Mesh(new THREE.BoxGeometry(dimensao[0], altura, dimensao[1]), matConcretoTransp);
+                agua = new THREE.Mesh(new THREE.BoxGeometry(dimensao[0] - 1, altura, dimensao[1] - 1), matAgua);
+            }
+            grupo.add(parede);
+            agua.position.y = 0.1; 
+            grupo.add(agua);
+            grupo.position.set(x, altura / 2 + 0.6, z);
+            scene.add(grupo);
+        }
+
+        // Estágios de filtragem 
+        criarTanque(-15, -20, 'cilindro', 5, 5); 
+        criarTanque(-15, -10, 'cilindro', 5, 5); 
+        criarTanque(-15, 0, 'cilindro', 5, 5);   
+        criarTanque(8, -5, 'retangulo', [16, 28], 5); // Tanque Retangular no Z=-5
+        criarTanque(-15, 16, 'cilindro', 6, 5);  
+
+        const predio = new THREE.Mesh(new THREE.BoxGeometry(10, 6, 8), matPredioSolido);
+        predio.position.set(18, 3.6, 14);
+        scene.add(predio);
+
+        // --- CORREÇÃO DO LETREIRO ---
+        const canvasTelhado = document.createElement('canvas');
+        canvasTelhado.width = 1024; canvasTelhado.height = 512;
+        const ctxTelhado = canvasTelhado.getContext('2d');
+        ctxTelhado.clearRect(0, 0, 1024, 512); 
+        ctxTelhado.fillStyle = '#ffffff'; 
+        ctxTelhado.font = 'bold 70px sans-serif';
+        ctxTelhado.textAlign = 'center'; ctxTelhado.textBaseline = 'middle';
+        ctxTelhado.fillText('ESTAÇÃO DE TRATAMENTO', 512, 200);
+        ctxTelhado.fillText('DE ESGOTO', 512, 300);
+        const letreiro = new THREE.Mesh(new THREE.PlaneGeometry(24, 12), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvasTelhado), transparent: true, depthWrite: false }));
+        letreiro.rotation.x = -Math.PI / 2; 
+        letreiro.rotation.z = -Math.PI / 2; 
+        letreiro.position.set(8, 5.75, -5); 
+        scene.add(letreiro);
+
+        // 7. Sistema Subterrâneo
+        function criarCano(x1, z1, x2, z2, y, material, raio) {
+            const comp = Math.hypot(x2 - x1, z2 - z1);
+            const cano = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, comp, 16), material);
+            cano.position.set((x1 + x2) / 2, y, (z1 + z2) / 2);
+            cano.rotation.z = Math.PI / 2;
+            cano.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+            scene.add(cano);
+        }
+
+        // Fios Elétricos Principais 
+        criarCano(-75, -posRua, 65, -posRua, nivelEletrico, matFioEletrico, 0.25);
+        criarCano(-75, posRua, 65, posRua, nivelEletrico, matFioEletrico, 0.25);
+        criarCano(-posRua, -112.5, -posRua, 112.5, nivelEletrico, matFioEletrico, 0.25);
+        criarCano(posRua, -112.5, posRua, 112.5, nivelEletrico, matFioEletrico, 0.25);
+
+        // Canos Externos da ETE conectando os múltiplos tanques
+        criarCano(-15, -20, -15, -10, 3.6, matCanoExterno, 0.6); 
+        criarCano(-15, -10, -15, 0, 3.6, matCanoExterno, 0.6);   
+        criarCano(-15, 0, 8, 0, 3.6, matCanoExterno, 0.6);       
+        criarCano(8, 0, 8, 16, 3.6, matCanoExterno, 0.6);        
+        criarCano(8, 16, -15, 16, 3.6, matCanoExterno, 0.6);     
+
+        // Esgoto Principal 
+        criarCano(-75, -posRua, 65, -posRua, nivelSub, matCanoEsgoto, 1.2);
+        criarCano(-75, posRua, 65, posRua, nivelSub, matCanoEsgoto, 1.2);
+        criarCano(-posRua, -112.5, -posRua, 112.5, nivelSub, matCanoEsgoto, 1.2);
+        criarCano(posRua, -112.5, posRua, 112.5, nivelSub, matCanoEsgoto, 1.2);
+
+        // Alimentação da ETE 
+        criarCano(-posRua, -20, -15, -20, nivelSub, matCanoEsgoto, 1.5);
+        const canoVerticalETE = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, Math.abs(nivelSub) + 1, 16), matCanoEsgoto);
+        canoVerticalETE.position.set(-15, nivelSub / 2, -20);
+        scene.add(canoVerticalETE);
+        
+        // Saída Tratada
+        criarCano(-15, 16, 75, 16, nivelReusoFundo, matCanoReusoVerde, 1.5); 
+        const canoVerticalSaida = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, Math.abs(nivelReusoFundo) + 1, 16), matCanoReusoVerde);
+        canoVerticalSaida.position.set(-15, nivelReusoFundo / 2, 16);
+        scene.add(canoVerticalSaida);
+        
+        const desague = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2, 16), matCanoReusoVerde);
+        desague.position.set(74, 0.5, 16);
+        desague.rotation.z = Math.PI / 2;
+        scene.add(desague);
+
+        // Água Limpa Principal
+        criarCano(-75, -posRua, 65, -posRua, nivelAguaLimpa, matCanoTratado, 1.0);
+        criarCano(-75, posRua, 65, posRua, nivelAguaLimpa, matCanoTratado, 1.0);
+        criarCano(-posRua, -112.5, -posRua, 112.5, nivelAguaLimpa, matCanoTratado, 1.0);
+        criarCano(posRua, -112.5, posRua, 112.5, nivelAguaLimpa, matCanoTratado, 1.0);
+
+        // 8. Postes
+        function criarPoste(x, z, rotacaoY = 0) {
+            const grupo = new THREE.Group();
+            const matPoste = new THREE.MeshLambertMaterial({ color: 0x111111 });
+            const mastro = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 7), matPoste);
+            mastro.position.y = 3.5; grupo.add(mastro);
+            const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2), matPoste);
+            haste.position.set(0.8, 6.8, 0); haste.rotation.z = Math.PI / 2; grupo.add(haste);
+            const lampada = new THREE.Mesh(new THREE.SphereGeometry(0.25), new THREE.MeshBasicMaterial({ color: 0xffffee }));
+            lampada.position.set(1.7, 6.6, 0); grupo.add(lampada);
+            grupo.position.set(x, 0.3, z); grupo.rotation.y = rotacaoY;
+            scene.add(grupo);
+            const fioVerticalEletrico = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, Math.abs(nivelEletrico) + 0.3, 8), matFioEletrico);
+            fioVerticalEletrico.position.set(x, nivelEletrico / 2, z);
+            scene.add(fioVerticalEletrico);
+            let alvoX = x, alvoZ = z;
+            if (x > -25 && x < 35 && z > -25 && z < 25) alvoX = 22; 
+            else {
+                if (Math.abs(z - posRua) < 10) alvoZ = posRua;
+                else if (Math.abs(z + posRua) < 10) alvoZ = -posRua;
+                else if (Math.abs(x - posRua) < 10) alvoX = posRua;
+                else if (Math.abs(x + posRua) < 10) alvoX = -posRua;
+            }
+            criarCano(x, z, alvoX, alvoZ, nivelEletrico, matFioEletrico, 0.08);
+        }
+
+        const pontosPosteHorizontais = [-60, -15, 15, 60];
+        pontosPosteHorizontais.forEach(p => {
+            const limiteUsina = (p === -15 || p === 15);
+            criarPoste(p, posRua - 4.5, limiteUsina ? Math.PI / 2 : -Math.PI / 2); 
+            criarPoste(p, posRua + 4.5, Math.PI / 2);  
+            criarPoste(p, -posRua + 4.5, limiteUsina ? -Math.PI / 2 : Math.PI / 2); 
+            criarPoste(p, -posRua - 4.5, -Math.PI / 2); 
+        });
+
+        const pontosPosteVerticais = [-90, -60, -15, 15, 60, 90];
+        pontosPosteVerticais.forEach(p => {
+            const limiteUsina = (p === -15 || p === 15);
+            criarPoste(posRua - 4.5, p, limiteUsina ? Math.PI : 0); 
+            criarPoste(posRua + 4.5, p, Math.PI); 
+            criarPoste(-posRua + 4.5, p, limiteUsina ? 0 : Math.PI); 
+            criarPoste(-posRua - 4.5, p, 0); 
+        });
+
+        criarPoste(32, -2, Math.PI); criarPoste(18, 22, -Math.PI/2);   
+        criarPoste(-22, 0, 0); criarPoste(0, -18, Math.PI/2);    
+
+        // 9. Casas e Prevenção de Sobreposição
+        const posicoesCasas = []; 
+
+        function criarCasa(x, z, rotacaoY = 0) {
+            const grupo = new THREE.Group();
+            const corpo = new THREE.Mesh(new THREE.BoxGeometry(3, 2.5, 3), matConcretoSolido);
+            corpo.position.y = 1.35; grupo.add(corpo);
+            const telhado = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 4), new THREE.MeshLambertMaterial({ color: 0x8B0000 }));
+            telhado.position.y = 3.5; telhado.rotation.y = Math.PI / 4; grupo.add(telhado);
+
+            // Pequena Placa Solar no Telhado
+            const painelSolarCasa = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 1.2), matPainelSolarGradeado);
+            painelSolarCasa.position.set(-1.35, 3.1, 0); 
+            painelSolarCasa.rotation.z = Math.atan2(1.8, 2.6 * Math.cos(Math.PI/4)); 
+            grupo.add(painelSolarCasa);
+
+            const porta = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.5), matDetalheMarrom);
+            porta.position.set(0, 0.75, 1.51); grupo.add(porta);
+            const geoJanela = new THREE.PlaneGeometry(0.6, 0.6);
+            const janela1 = new THREE.Mesh(geoJanela, matDetalheMarrom);
+            janela1.position.set(1, 1.5, 1.51); grupo.add(janela1);
+            const janela2 = new THREE.Mesh(geoJanela, matDetalheMarrom);
+            janela2.position.set(-1.51, 1.5, 0); janela2.rotation.y = -Math.PI / 2; grupo.add(janela2);
+            const janela3 = new THREE.Mesh(geoJanela, matDetalheMarrom);
+            janela3.position.set(1.51, 1.5, 0); janela3.rotation.y = Math.PI / 2; grupo.add(janela3);
+            const chamine = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 0.4), matChamine);
+            chamine.position.set(0.8, 3.8, 0.5); grupo.add(chamine);
+            const canoCasa = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, Math.abs(nivelSub) + 0.5), matCanoEsgoto);
+            canoCasa.position.set(-0.6, nivelSub / 2, 0); grupo.add(canoCasa);
+            const fioCasa = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, Math.abs(nivelEletrico) + 0.5), matFioEletrico);
+            fioCasa.position.set(0.6, nivelEletrico / 2, 0); grupo.add(fioCasa);
+            const canoAguaCasa = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, Math.abs(nivelAguaLimpa) + 0.5), matCanoTratado);
+            canoAguaCasa.position.set(0, nivelAguaLimpa / 2, -0.6); grupo.add(canoAguaCasa);
+            grupo.position.set(x, 0, z); grupo.rotation.y = rotacaoY;
+            scene.add(grupo);
+            
+            const wEsgotoX = x - 0.6 * Math.cos(rotacaoY), wEsgotoZ = z + 0.6 * Math.sin(rotacaoY);
+            const wEletricoX = x + 0.6 * Math.cos(rotacaoY), wEletricoZ = z - 0.6 * Math.sin(rotacaoY);
+            const wAguaX = x - 0.6 * Math.sin(rotacaoY), wAguaZ = z - 0.6 * Math.cos(rotacaoY);
+            let distX = Math.min(Math.abs(x - posRua), Math.abs(x + posRua));
+            let distZ = Math.min(Math.abs(z - posRua), Math.abs(z + posRua));
+            if (distX < distZ) {
+                let alvoX = x > 0 ? posRua : -posRua;
+                criarCano(wEsgotoX, wEsgotoZ, alvoX, wEsgotoZ, nivelSub, matCanoEsgoto, 0.35);
+                criarCano(wEletricoX, wEletricoZ, alvoX, wEletricoZ, nivelEletrico, matFioEletrico, 0.15);
+                criarCano(wAguaX, wAguaZ, alvoX, wAguaZ, nivelAguaLimpa, matCanoTratado, 0.25);
+            } else {
+                let alvoZ = z > 0 ? posRua : -posRua;
+                criarCano(wEsgotoX, wEsgotoZ, wEsgotoX, alvoZ, nivelSub, matCanoEsgoto, 0.35);
+                criarCano(wEletricoX, wEletricoZ, wEletricoX, alvoZ, nivelEletrico, matFioEletrico, 0.15);
+                criarCano(wAguaX, wAguaZ, wAguaX, alvoZ, nivelAguaLimpa, matCanoTratado, 0.25);
+            }
+        }
+
+        function tentarCriarCasa(x, z, rot) {
+            if (Math.abs(x) < 30 && Math.abs(z) < 35) return; 
+            if (x < -40 && Math.abs(z) < 30) return; 
+            if (Math.abs(z) > 28 && Math.abs(z) < 44) return; 
+            if (Math.abs(x) > 28 && Math.abs(x) < 44) return; 
+            if (x > 68) return; 
+
+            for (let pos of posicoesCasas) {
+                if (Math.hypot(pos.x - x, pos.z - z) < 5) return; 
+            }
+
+            if (Math.random() > 0.3) {
+                criarCasa(x, z, rot);
+                posicoesCasas.push({ x, z }); 
+            }
+        }
+
+        for(let i = -65; i <= 65; i += 10) {
+            tentarCriarCasa(i, -46, 0); tentarCriarCasa(i, -26, Math.PI); 
+            tentarCriarCasa(i, 26, 0); tentarCriarCasa(i, 46, Math.PI);  
+        }
+
+        for(let i = -105; i <= 105; i += 10) {
+            tentarCriarCasa(-46, i, Math.PI/2); tentarCriarCasa(-26, i, -Math.PI/2); 
+            tentarCriarCasa(26, i, Math.PI/2); tentarCriarCasa(46, i, -Math.PI/2);  
+        }
+
+        // 9.5 Pracinhas (Parques em espaços vagos)
+        const matBanco = new THREE.MeshLambertMaterial({ color: 0x6b4226 }); 
+        const matFolhasPraca = new THREE.MeshLambertMaterial({ color: 0x1e5e20 }); 
+        
+        // Coordenadas estrategicamente escolhidas no miolo vazio das quadras
+        const locaisPracas = [
+            [-55, -75], [0, -75], [52, -75],
+            [-55, 75], [0, 75], [52, 75]
+        ];
+
+        function criarPracinha(x, z) {
+            const grupoPraca = new THREE.Group();
+
+            // Chão da praça
+            const base = new THREE.Mesh(new THREE.BoxGeometry(18, 0.15, 18), matCalcada);
+            base.position.y = 0.16;
+            grupoPraca.add(base);
+
+            // Caminhos internos
+            const caminho1 = new THREE.Mesh(new THREE.BoxGeometry(18, 0.18, 4), matConcretoTransp);
+            caminho1.position.y = 0.16;
+            grupoPraca.add(caminho1);
+            const caminho2 = new THREE.Mesh(new THREE.BoxGeometry(4, 0.18, 18), matConcretoTransp);
+            caminho2.position.y = 0.16;
+            grupoPraca.add(caminho2);
+
+            // Chafariz central
+            const baseFonte = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.4, 32), matConcretoSolido);
+            baseFonte.position.y = 0.35;
+            grupoPraca.add(baseFonte);
+            
+            const aguaFonte = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.45, 32), matAgua);
+            aguaFonte.position.y = 0.35;
+            grupoPraca.add(aguaFonte);
+            
+            const pilarFonte = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 1.5, 16), matConcretoSolido);
+            pilarFonte.position.y = 0.9;
+            grupoPraca.add(pilarFonte);
+            
+            const topoFonte = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 16), matConcretoSolido);
+            topoFonte.position.y = 1.6;
+            grupoPraca.add(topoFonte);
+
+            // Bancos Redimensionados (proporcionais às casas)
+            const posBancos = [
+                { bx: 4.5, bz: 0, rot: 0 },
+                { bx: -4.5, bz: 0, rot: 0 },
+                { bx: 0, bz: 4.5, rot: Math.PI / 2 },
+                { bx: 0, bz: -4.5, rot: Math.PI / 2 }
+            ];
+
+            posBancos.forEach(pos => {
+                const bancoGrupo = new THREE.Group();
+                const assento = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 1.2), matBanco);
+                assento.position.y = 0.25;
+                bancoGrupo.add(assento);
+                const pe1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), matConcretoSolido);
+                pe1.position.set(0, 0.1, 0.45);
+                bancoGrupo.add(pe1);
+                const pe2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), matConcretoSolido);
+                pe2.position.set(0, 0.1, -0.45);
+                bancoGrupo.add(pe2);
+
+                bancoGrupo.position.set(pos.bx, 0, pos.bz);
+                bancoGrupo.rotation.y = pos.rot;
+                grupoPraca.add(bancoGrupo);
+            });
+
+            // Árvores da praça
+            const posArvores = [[6, 6], [-6, 6], [6, -6], [-6, -6]];
+            posArvores.forEach(pos => {
+                const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.5), matDetalheMarrom);
+                tronco.position.set(pos[0], 0.75, pos[1]);
+                grupoPraca.add(tronco);
+                const copa = new THREE.Mesh(new THREE.SphereGeometry(1.8, 16, 16), matFolhasPraca);
+                copa.position.set(pos[0], 2.2, pos[1]);
+                grupoPraca.add(copa);
+            });
+
+            grupoPraca.position.set(x, 0, z);
+            scene.add(grupoPraca);
+
+            // Bloquear construção de casas aleatórias nesta área
+            for (let ix = -8; ix <= 8; ix += 4) {
+                for (let iz = -8; iz <= 8; iz += 4) {
+                    posicoesCasas.push({ x: x + ix, z: z + iz });
+                }
+            }
+
+            // --- ADIÇÃO: Postes de Iluminação da Praça (Ligados à rede subterrânea) ---
+            const posPostesDaPraca = [
+                { px: 8, pz: 8, rot: -Math.PI * 0.75 },
+                { px: -8, pz: 8, rot: Math.PI * 0.75 },
+                { px: 8, pz: -8, rot: -Math.PI * 0.25 },
+                { px: -8, pz: -8, rot: Math.PI * 0.25 }
+            ];
+
+            posPostesDaPraca.forEach(pos => {
+                const pxGlob = x + pos.px;
+                const pzGlob = z + pos.pz;
+                // Cria o poste físico na cena (já cria a haste vertical amarela até o nível elétrico)
+                criarPoste(pxGlob, pzGlob, pos.rot);
+                // Conecta a base subterrânea deste poste até o centro da pracinha
+                criarCano(pxGlob, pzGlob, x, z, nivelEletrico, matFioEletrico, 0.08);
+            });
+
+            // Conecta o polo elétrico central da pracinha à rede principal mais próxima
+            let distPracaX = Math.min(Math.abs(x - posRua), Math.abs(x + posRua));
+            let distPracaZ = Math.min(Math.abs(z - posRua), Math.abs(z + posRua));
+            if (distPracaX < distPracaZ) {
+                let alvoX = x > 0 ? posRua : -posRua;
+                criarCano(x, z, alvoX, z, nivelEletrico, matFioEletrico, 0.15);
+            } else {
+                let alvoZ = z > 0 ? posRua : -posRua;
+                criarCano(x, z, x, alvoZ, nivelEletrico, matFioEletrico, 0.15);
+            }
+        }
+
+        // Instanciar todas as pracinhas
+        locaisPracas.forEach(loc => criarPracinha(loc[0], loc[1]));
+
+        // 10. Vegetação e Painéis 
+        function criarArvore(x, z) {
+            const grupo = new THREE.Group();
+            const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 2), new THREE.MeshLambertMaterial({ color: 0x4a3219 }));
+            tronco.position.y = 1; grupo.add(tronco);
+            const folhas = new THREE.Mesh(new THREE.DodecahedronGeometry(2), new THREE.MeshLambertMaterial({ color: 0x226622, transparent: true, opacity: 0.85, depthWrite: false }));
+            folhas.position.y = 2.8; grupo.add(folhas);
+            grupo.position.set(x, 0.1, z); scene.add(grupo);
+        }
+
+        for (let i = 0; i < 110; i++) {
+            const x = (Math.random() - 0.5) * 140, z = (Math.random() - 0.5) * 215; 
+            const naFazendaSolar = (x < -40 && Math.abs(z) < 30);
+            const noRio = (x > 70); 
+            
+            const naRuaX = Math.abs(x - posRua) < 8 || Math.abs(x + posRua) < 8; 
+            const naRuaZ = Math.abs(z - posRua) < 8 || Math.abs(z + posRua) < 8; 
+            const naRua = naRuaX || naRuaZ;
+
+            // Verifica colisão com as pracinhas criadas
+            const naPraca = locaisPracas.some(p => Math.abs(x - p[0]) < 10 && Math.abs(z - p[1]) < 10);
+            
+            // A árvore só é criada se NÃO estiver na rua, na usina, no rio, nem sobreposta à pracinha
+            if ((Math.abs(x) > 45 || Math.abs(z) > 45) && !naFazendaSolar && !noRio && !naRua && !naPraca) {
+                criarArvore(x, z);
+            }
+        }
+
+        // FAZENDA SOLAR 1
+        for (let px = -68; px <= -46; px += 5.5) {
+            for (let pz = -24; pz <= 24; pz += 6) {
+                const grupoSolar = new THREE.Group();
+                grupoSolar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.5), matConcretoSolido));
+                const placa = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.1, 4.5), matPainelSolarGradeado);
+                placa.position.y = 1.7; placa.rotation.z = -Math.PI / 6; grupoSolar.add(placa);
+                const fioPainel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, Math.abs(nivelEletrico) + 0.5), matFioEletrico);
+                fioPainel.position.y = nivelEletrico / 2; grupoSolar.add(fioPainel);
+                grupoSolar.position.set(px, 0.35, pz); scene.add(grupoSolar);
+            }
+            criarCano(px, -24, px, 24, nivelEletrico, matFioEletrico, 0.15);
+        }
+        criarCano(-68, 0, -36, 0, nivelEletrico, matFioEletrico, 0.35);
+
+        // FAZENDA SOLAR 2 
+        for (let ix = 0; ix < 2; ix++) {
+            for (let iz = 0; iz < 7; iz++) {
+                const px = 25 + (ix * 4.5), pz = -18 + (iz * 5);  
+                const grupoSolar = new THREE.Group();
+                grupoSolar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.5), matConcretoSolido));
+                const placa = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 4), matPainelSolarGradeado);
+                placa.position.y = 1.7; placa.rotation.x = Math.PI / 6; grupoSolar.add(placa);
+                const fioPainel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, Math.abs(nivelEletrico) + 0.5), matFioEletrico);
+                fioPainel.position.y = nivelEletrico / 2; grupoSolar.add(fioPainel);
+                grupoSolar.position.set(px, 0.35, pz); scene.add(grupoSolar);
+                criarCano(px, pz, 22, pz, nivelEletrico, matFioEletrico, 0.12);
+            }
+        }
+        criarCano(22, -18, 22, 14, nivelEletrico, matFioEletrico, 0.25);
+        criarCano(22, 14, 18, 14, nivelEletrico, matFioEletrico, 0.3);
+        const fioEtePredio = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, Math.abs(nivelEletrico) + 3.6), matFioEletrico);
+        fioEtePredio.position.set(18, (3.6 + nivelEletrico) / 2, 14); scene.add(fioEtePredio);
+
+        // 12. Rio Sinuoso
+        const pontosRio = [];
+        for (let i = -115; i <= 115; i += 5) {
+            const xOffset = 78 + Math.sin(i * 0.1) * 5; 
+            pontosRio.push(new THREE.Vector3(xOffset, -0.6, i));
+        }
+        const caminhoRio = new THREE.CatmullRomCurve3(pontosRio);
+        const geoRioSinuoso = new THREE.TubeGeometry(caminhoRio, 64, 5, 12, false);
+        const rio = new THREE.Mesh(geoRioSinuoso, matRio);
+        rio.scale.y = 0.15; 
+        scene.add(rio);
+
+        const geoMargemSinuosa = new THREE.TubeGeometry(caminhoRio, 64, 5.5, 12, false);
+        const margemRio = new THREE.Mesh(geoMargemSinuosa, matCalcada);
+        margemRio.scale.y = 0.05;
+        margemRio.position.y = -0.5; 
+        scene.add(margemRio);
+
+        // 13. Loop de Animação e Resize Responsivo
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight; 
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animar() { 
+            requestAnimationFrame(animar); 
+            controls.update(); 
+            renderer.render(scene, camera); 
+        }
+        animar();
+    </script>
+</body>
+</html>
